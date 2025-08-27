@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>bjqwen - Simulador de Blackjack</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      color: #333;
+      text-align: center;
+      padding: 20px;
+    }
+    .container {
+      max-width: 600px;
+      margin: auto;
+      background: white;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+    h1 {
+      color: #d32f2f;
+    }
+    input, select, button {
+      padding: 10px;
+      margin: 10px;
+      font-size: 16px;
+    }
+    button {
+      background: #1976d2;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #0d47a1;
+    }
+    #result {
+      font-size: 1.2em;
+      margin-top: 20px;
+      font-weight: bold;
+      color: #1976d2;
+    }
+    footer {
+      margin-top: 40px;
+      color: #666;
+      font-size: 0.9em;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>bjqwen 🃏</h1>
+    <p><strong>Simulador de Estrategia Básica de Blackjack</strong></p>
+    <p>Ingresa tu mano y la carta del crupier para saber qué hacer.</p>
+
+    <div>
+      <label>Tu primera carta:</label>
+      <input type="text" id="card1" placeholder="Ej: 10, A, K, 8" />
+    </div>
+    <div>
+      <label>Tu segunda carta:</label>
+      <input type="text" id="card2" placeholder="Ej: 6, 7, A" />
+    </div>
+    <div>
+      <label>Carta del crupier:</label>
+      <input type="text" id="dealer" placeholder="Ej: 9, A, 10" />
+    </div>
+    <button onclick="calcularJugada()">Calcular Jugada</button>
+
+    <div id="result"></div>
+  </div>
+
+  <footer>
+    Desarrollado por mrjuangimenez-gif | Estrategia básica para 6 barajas, S17, DAS
+  </footer>
+
+  <script>
+    function valorCarta(carta) {
+      carta = carta.toUpperCase().trim();
+      if (['J', 'Q', 'K', '10'].includes(carta)) return 10;
+      if (carta === 'A') return 11;
+      return parseInt(carta) || 0;
+    }
+
+    function esFiguraOCartaAlta(carta) {
+      carta = carta.toUpperCase().trim();
+      return ['10', 'J', 'Q', 'K', 'A'].includes(carta);
+    }
+
+    function calcularJugada() {
+      const c1 = document.getElementById("card1").value;
+      const c2 = document.getElementById("card2").value;
+      const dealer = document.getElementById("dealer").value.toUpperCase().trim();
+
+      const resultDiv = document.getElementById("result");
+
+      if (!c1 || !c2 || !dealer) {
+        resultDiv.innerText = "⚠️ Por favor, completa todas las cartas.";
+        return;
+      }
+
+      const cartas = [c1, c2];
+      const valor1 = valorCarta(c1);
+      const valor2 = valorCarta(c2);
+      const total = valor1 + valor2;
+      const tieneAs = cartas.includes('A') || cartas.includes('a');
+      const esPar = c1 === c2 || (valor1 === 10 && valor2 === 10 && c1 !== c2); // 10,J o Q,K también son pares
+
+      let recomendacion = "Pedir";
+
+      // Caso: par
+      if (esPar) {
+        const par = valor1 === 10 ? '10' : c1;
+        if (['A', '8'].includes(par)) recomendacion = "Separar";
+        else if (par === '9' && ['7','10','A'].indexOf(dealer) === -1) recomendacion = "Separar";
+        else if (['2','3','6','7'].includes(par) && ['8','9','10','A'].indexOf(dealer) === -1) recomendacion = "Separar";
+        else if (['4'].includes(par) && ['5','6'].includes(dealer)) recomendacion = "Separar";
+        else if (['5'].includes(par) && !esFiguraOCartaAlta(dealer)) recomendacion = "Doblar si puedes, si no: Pedir";
+        else recomendacion = "Plantarse";
+      }
+
+      // Mano suave (con As y sin pasarse)
+      else if (tieneAs && (valor1 === 11 || valor2 === 11) && total <= 21) {
+        const softTotal = Math.max(valor1, valor2) === 11 ? 1 + Math.min(valor1, valor2) : 0;
+        const softValue = 10 + (softTotal || (c1 === 'A' ? valor2 : valor1));
+
+        if (softValue === 13 || softValue === 14) {
+          if (['5','6'].includes(dealer)) recomendacion = "Doblar si puedes, si no: Pedir";
+          else recomendacion = "Pedir";
+        }
+        else if (softValue === 15 || softValue === 16) {
+          if (['4','5','6'].includes(dealer)) recomendacion = "Doblar si puedes, si no: Pedir";
+          else recomendacion = "Pedir";
+        }
+        else if (softValue === 17) {
+          if (['3','4','5','6'].includes(dealer)) recomendacion = "Doblar si puedes, si no: Pedir";
+          else recomendacion = "Pedir";
+        }
+        else if (softValue === 18) {
+          if (['3','4','5','6'].includes(dealer)) recomendacion = "Doblar si puedes, si no: Pedir";
+          else if (['9','10','A'].includes(dealer)) recomendacion = "Pedir";
+          else recomendacion = "Plantarse";
+        }
+        else if (softValue === 19) {
+          if (dealer === '6') recomendacion = "Doblar si puedes, si no: Plantarse";
+          else recomendacion = "Plantarse";
+        }
+      }
+
+      // Mano dura
+      else {
+        if (total >= 17) recomendacion = "Plantarse";
+        else if (total === 16) {
+          if (['2','3','4','5','6'].includes(dealer)) recomendacion = "Plantarse";
+          else recomendacion = "Pedir";
+        }
+        else if (total === 15) {
+          if (dealer === '6') recomendacion = "Plantarse";
+          else recomendacion = "Pedir";
+        }
+        else if (total === 14) {
+          if (['2','3','4','5','6'].includes(dealer)) recomendacion = "Plantarse";
+          else recomendacion = "Pedir";
+        }
+        else if (total === 13) {
+          if (['2','3','4','5','6'].includes(dealer)) recomendacion = "Plantarse";
+          else recomendacion = "Pedir";
+        }
+        else if (total === 12) {
+          if (['4','5','6'].includes(dealer)) recomendacion = "Plantarse";
+          else recomendacion = "Pedir";
+        }
+        else if (total === 11) recomendacion = "Doblar si puedes, si no: Pedir";
+        else if (total === 10) {
+          if (esFiguraOCartaAlta(dealer)) recomendacion = "Pedir";
+          else recomendacion = "Doblar si puedes, si no: Pedir";
+        }
+        else if (total === 9) {
+          if (['3','4','5','6'].includes(dealer)) recomendacion = "Doblar si puedes, si no: Pedir";
+          else recomendacion = "Pedir";
+        }
+      }
+
+      resultDiv.innerText = `✅ Recomendación: ${recomendacion}`;
+    }
+  </script>
+</body>
+</html>
